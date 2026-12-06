@@ -1,0 +1,7 @@
+/.idea/
+/target/
+/.local/
+/cybersecurity_attacks.csv
+/importacao-erros.csv
+/handoff.md
+/.env

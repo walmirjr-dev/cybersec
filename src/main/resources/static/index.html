@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cybersec — Registro de ataques</title>
+    <link rel="stylesheet" href="/app.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<header class="topo">
+    <a class="marca" href="/">Cybersec</a>
+    <nav aria-label="Navegação">
+        <a href="/swagger-ui.html">Documentação da API</a>
+        <button id="sair" type="button" class="secundario" hidden>Sair</button>
+    </nav>
+</header>
+<main>
+    <h1>Registro de ataques</h1>
+    <p id="aviso" role="status" hidden></p>
+    <section id="acesso" class="painel" aria-labelledby="titulo-acesso">
+        <h2 id="titulo-acesso">Acessar registros</h2>
+        <form id="login">
+            <label>Usuário <input name="usuario" autocomplete="username" required></label>
+            <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+            <button>Entrar</button>
+        </form>
+    </section>
+    <div id="conteudo" hidden>
+        <section class="painel" aria-labelledby="titulo-filtros">
+            <div class="linha-titulo">
+                <h2 id="titulo-filtros">Filtros</h2>
+                <button id="novo" type="button" hidden>Novo ataque</button>
+            </div>
+            <form id="filtros">
+                <label>Tipo
+                    <select name="tipo"><option value="">Todos os tipos</option></select>
+                </label>
+                <label>Severidade
+                    <select name="severidade">
+                        <option value="">Todas</option><option>Low</option><option>Medium</option><option>High</option>
+                    </select>
+                </label>
+                <label>Protocolo
+                    <select name="protocolo">
+                        <option value="">Todos</option><option>TCP</option><option>UDP</option><option>ICMP</option>
+                    </select>
+                </label>
+                <label>Início <input name="inicio" type="datetime-local"></label>
+                <label>Fim, exclusivo <input name="fim" type="datetime-local"></label>
+                <div class="acoes">
+                    <button>Aplicar</button>
+                    <button type="reset" class="secundario">Limpar</button>
+                </div>
+            </form>
+        </section>
+        <section class="painel" aria-labelledby="titulo-estatisticas">
+            <h2 id="titulo-estatisticas">Estatísticas por tipo</h2>
+            <ul id="estatisticas" class="estatisticas"></ul>
+        </section>
+        <section class="painel painel-relatorio" aria-labelledby="titulo-relatorio">
+            <div class="linha-titulo">
+                <h2 id="titulo-relatorio">Relatório de severidade e ações</h2>
+                <button id="gerar" class="secundario" type="button">Gerar relatório</button>
+            </div>
+            <p id="estado-relatorio" role="status" hidden></p>
+            <div id="resultado-relatorio" hidden>
+                <p id="filtros-relatorio" class="filtros-relatorio"></p>
+                <dl class="metricas-relatorio">
+                    <div><dt>Ataques analisados</dt><dd id="relatorio-total"></dd></div>
+                    <div><dt>Severidade alta</dt><dd id="relatorio-alta"></dd></div>
+                    <div class="metrica-atencao"><dt>Severidade alta ignorada</dt><dd id="relatorio-ignorada"></dd></div>
+                </dl>
+                <div class="quadros-relatorio">
+                    <div class="tabela" tabindex="0" role="region" aria-label="Tipo de ataque por severidade">
+                        <table id="relatorio-severidades">
+                            <caption>Tipo de ataque por severidade</caption>
+                            <thead></thead><tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="tabela" tabindex="0" role="region" aria-label="Ações registradas">
+                        <table id="relatorio-acoes">
+                            <caption>Ações registradas</caption>
+                            <thead><tr><th scope="col">Ação</th><th scope="col">Ataques</th>
+                                <th scope="col">Participação</th><th scope="col">Severidade alta</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="painel" aria-labelledby="titulo-resultados">
+            <div class="linha-titulo">
+                <h2 id="titulo-resultados">Resultados</h2>
+                <span id="total"></span>
+            </div>
+            <div class="tabela">
+                <table>
+                    <thead><tr><th scope="col">Data e hora</th><th scope="col">Tipo</th><th scope="col">Severidade</th>
+                        <th scope="col">Protocolo</th><th scope="col">IP de origem</th><th scope="col">Ações</th></tr></thead>
+                    <tbody id="linhas"></tbody>
+                </table>
+            </div>
+            <nav id="paginacao" aria-label="Páginas de resultados">
+                <button id="anterior" class="secundario" type="button">Anterior</button>
+                <span id="pagina" aria-live="polite"></span>
+                <button id="proxima" class="secundario" type="button">Próxima</button>
+            </nav>
+        </section>
+    </div>
+</main>
+<dialog id="editor" aria-labelledby="titulo-editor">
+    <div class="linha-titulo">
+        <h2 id="titulo-editor">Ataque</h2>
+        <button id="fechar" class="secundario" type="button">Fechar</button>
+    </div>
+    <p id="erro-editor" role="alert" hidden></p>
+    <form id="registro">
+        <div id="campos"></div>
+        <div class="acoes">
+            <button id="salvar">Salvar</button>
+            <button id="excluir" class="perigo" type="button">Excluir</button>
+        </div>
+    </form>
+</dialog>
+</body>
+</html>
