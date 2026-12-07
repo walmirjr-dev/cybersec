@@ -52,9 +52,9 @@ function aviso(mensagem, erro = false, painel = $("aviso")) {
 async function api(caminho, opcoes = {}) {
     const headers = new Headers({
         Accept: "application/json",
-        Authorization: credencial,
         "X-Requested-With": "XMLHttpRequest"
     });
+    if (credencial) headers.set("Authorization", credencial);
     if (opcoes.body !== undefined) {
         headers.set("Content-Type", "application/json");
     }
@@ -244,6 +244,47 @@ function abrir(item) {
     editor.showModal();
 }
 
+function exibirCadastro(aberto) {
+    $("login").hidden = aberto;
+    $("cadastro").hidden = !aberto;
+    $("titulo-acesso").textContent = aberto ? "Criar conta" : "Acessar registros";
+    $(aberto ? "cadastro" : "login").elements.namedItem("usuario").focus();
+}
+
+$("criar-conta").addEventListener("click", () => {
+    aviso("");
+    exibirCadastro(true);
+});
+
+$("voltar-login").addEventListener("click", () => {
+    $("cadastro").reset();
+    aviso("");
+    exibirCadastro(false);
+});
+
+$("cadastro").addEventListener("submit", async evento => {
+    evento.preventDefault();
+    const form = evento.currentTarget;
+    const botoes = form.querySelectorAll("button");
+    const dados = Object.fromEntries(new FormData(form));
+    botoes.forEach(botao => botao.disabled = true);
+    aviso("");
+    try {
+        await api("/api/csrf");
+        const conta = await api("/api/cadastro", {method: "POST", body: JSON.stringify(dados)});
+        form.reset();
+        $("login").elements.namedItem("usuario").value = conta.usuario;
+        $("login").elements.namedItem("senha").value = "";
+        exibirCadastro(false);
+        $("login").elements.namedItem("senha").focus();
+        aviso("Conta criada. Entre com a senha que você cadastrou.");
+    } catch (erro) {
+        aviso(erro.message, true);
+    } finally {
+        botoes.forEach(botao => botao.disabled = false);
+    }
+});
+
 $("login").addEventListener("submit", async evento => {
     evento.preventDefault();
     const form = evento.currentTarget;
@@ -252,6 +293,7 @@ $("login").addEventListener("submit", async evento => {
     const bytes = new TextEncoder().encode(dados.get("usuario") + ":" + dados.get("senha"));
     credencial = "Basic " + btoa(String.fromCharCode(...bytes));
     entrar.disabled = true;
+    $("criar-conta").disabled = true;
     try {
         sessao = await api("/api/sessao");
         form.reset();
@@ -265,6 +307,7 @@ $("login").addEventListener("submit", async evento => {
         aviso(erro.message, true);
     } finally {
         entrar.disabled = false;
+        $("criar-conta").disabled = false;
     }
 });
 

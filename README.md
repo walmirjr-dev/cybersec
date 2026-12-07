@@ -5,7 +5,7 @@ Trabalho de Análise e Desenvolvimento de Sistemas. O perfil `importacao` carreg
 ## Ambiente no Windows
 
 - Java 25 com `javac`, Maven 3.9.x e PostgreSQL.
-- Coloque o arquivo `cybersecurity_attacks.csv` na raiz ou indique seu caminho por `CSV_PATH`. [Dataset no Kaggle, versão 36](https://www.kaggle.com/datasets/teamincribo/cyber-security-attacks/versions/36?resource=download).
+- Baixe e extraia `cybersecurity_attacks.csv` na raiz do repositório. Se o CSV estiver em outra pasta, defina `CSV_PATH` com o caminho completo do arquivo. [Dataset no Kaggle, versão 36](https://www.kaggle.com/datasets/teamincribo/cyber-security-attacks/versions/36?resource=download).
 - Em um servidor PostgreSQL próprio, rode como administrador `CREATE ROLE cybersec LOGIN;` e `CREATE DATABASE cybersec OWNER cybersec;`. No `psql`, defina a senha com `\password cybersec`.
 
 ```powershell
@@ -15,8 +15,9 @@ $env:DB_URL = 'jdbc:postgresql://localhost:5432/cybersec'
 $env:DB_USER = 'cybersec'
 $cred = Get-Credential -UserName cybersec -Message 'Senha do PostgreSQL'
 $env:DB_PASSWORD = $cred.GetNetworkCredential().Password
-mvn test
 ```
+
+O exemplo usa o PostgreSQL em `localhost:5432`. Ajuste `DB_URL`, `DB_USER` e a senha conforme seu ambiente. A importação e a aplicação web devem apontar para o mesmo banco.
 
 Se o Java e o Maven estiverem disponíveis apenas pelo IntelliJ, substitua o caminho conforme sua instalação.
 
@@ -28,13 +29,19 @@ $env:Path = "$env:JAVA_HOME\bin;$ide\plugins\maven-plugin\lib\maven3\bin;$env:Pa
 
 ## Etapa 1 — Importação e conferência
 
+Com o PostgreSQL em execução e o terminal configurado, rode este comando uma vez na raiz do repositório.
+
 ```powershell
 mvn '-Dspring-boot.run.profiles=importacao' spring-boot:run
-mvn '-Dspring-boot.run.profiles=importacao' spring-boot:run
-psql -h localhost -U cybersec -d cybersec
 ```
 
-Para a instância de demonstração deste workspace, use a porta `55432` tanto na URL JDBC quanto no `psql` (opção `-p 55432`). As definições locais estão detalhadas no handoff.
+Confira no terminal quantos registros foram inseridos. Para verificar a proteção contra duplicatas, rode o mesmo comando novamente. Ao reimportar o mesmo CSV após uma carga bem-sucedida, o total de registros inseridos deve ser zero.
+
+Para conferir os dados por SQL, conecte o `psql` ao mesmo banco indicado em `DB_URL`. Com a configuração de exemplo, use o comando abaixo.
+
+```powershell
+psql -h localhost -p 5432 -U cybersec -d cybersec
+```
 
 ```sql
 SELECT count(*) AS total,
@@ -66,7 +73,7 @@ Na validação da versão 36 com Spring Data JPA, a primeira carga em um banco v
 
 ## Etapa 2 — API e página
 
-Use a mesma configuração de banco da etapa anterior. Escolha duas senhas diferentes. As credenciais ficam no ambiente do processo.
+Use o mesmo terminal da importação. Se abrir outro, defina `DB_URL`, `DB_USER` e `DB_PASSWORD` novamente com os mesmos valores. Escolha duas senhas diferentes para as contas abaixo. As credenciais ficam no ambiente do processo.
 
 ```powershell
 $consulta = Get-Credential -UserName consulta -Message 'Escolha a senha da conta de consulta'
@@ -80,6 +87,8 @@ Abra [a página](http://127.0.0.1:8080/) e [o Swagger UI](http://127.0.0.1:8080/
 
 | Método e rota | Resultado |
 | --- | --- |
+| `GET /api/csrf` | `204`, inicialização do cookie CSRF sem autenticação |
+| `POST /api/cadastro` | `201`, conta criada com perfil de consulta, `400` para dados inválidos ou `409` para usuário indisponível |
 | `GET /api/sessao` | `200`, papel disponível e inicialização do cookie CSRF |
 | `GET /api/ataques` | `200`, página de registros ativos |
 | `GET /api/ataques/{id}` | `200` ou `404` |
@@ -95,7 +104,11 @@ Aceita filtros combináveis `tipo`, `severidade`, `protocolo`, `inicio` e `fim` 
 
 Na página, o seletor **Tipo** começa em **Todos os tipos** e oferece os tipos ativos retornados pelas estatísticas sem filtros. A página atualiza essas opções após alterações no cadastro.
 
-Todas as rotas de dados usam HTTP Basic. Antes de um `POST`, `PUT` ou `DELETE`, consulte `GET /api/sessao` e envie o cookie `XSRF-TOKEN` e seu valor no cabeçalho `X-XSRF-TOKEN`. A página faz isso automaticamente. No Swagger, use **Authorize** e execute a rota de sessão antes das escritas. Credenciais ausentes ou inválidas retornam `401` quando a requisição chega à autenticação. Escritas sem CSRF válido ou sem o papel necessário retornam `403`.
+Na tela de acesso, use **Criar conta** e informe usuário e senha. O nome de usuário é salvo em minúsculas e a senha é armazenada como hash BCrypt no PostgreSQL. Qualquer pessoa com acesso à página pode criar uma conta com permissão para consultar registros e gerar relatórios. Os nomes `consulta`, `admin` e `walmir` são reservados para as contas configuradas por variáveis de ambiente.
+
+Para usar o cadastro pela API, acesse `GET /api/csrf` e envie os campos JSON `usuario` e `senha` para `POST /api/cadastro` com o cookie `XSRF-TOKEN` e seu valor no cabeçalho `X-XSRF-TOKEN`.
+
+As rotas de ataques, relatórios e sessão usam HTTP Basic. Para inicializar o token CSRF, consulte `GET /api/sessao` autenticado ou `GET /api/csrf`. Envie o cookie e o cabeçalho nas requisições de escrita. A página faz isso automaticamente. No Swagger, use **Authorize** para as rotas protegidas. Credenciais ausentes ou inválidas retornam `401` quando a requisição chega à autenticação. Escritas sem CSRF válido ou sem o papel necessário retornam `403`.
 
 ```powershell
 curl.exe -u consulta "http://127.0.0.1:8080/api/ataques?tipo=DDoS&protocolo=TCP&pagina=0&tamanho=3"
@@ -105,9 +118,9 @@ curl.exe -i -H "Accept-Language: en" "http://127.0.0.1:8080/api/ataques"
 
 O relatório de severidade e ações usa os filtros aplicados para cruzar tipo e severidade, mostrar a participação de cada ação e destacar ataques de alta severidade marcados como ignorados. O PostgreSQL agrega os registros ativos por tipo, severidade e ação em uma consulta executada por `CompletableFuture`. Cada usuário acessa os próprios relatórios. O estado é mantido em memória por até uma hora e sujeito ao limite de 256 entradas. A fila tem 32 posições e devolve `503` quando cheia. Após reiniciar o servidor, solicite o relatório novamente.
 
-### Teste de integração
+### Testes
 
-Com `DB_URL`, `DB_USER` e `DB_PASSWORD` configurados para o PostgreSQL de teste, rode a suíte completa.
+Use `mvn test` para rodar os testes unitários. Para incluir os testes de integração, configure `DB_URL`, `DB_USER` e `DB_PASSWORD` para o PostgreSQL de teste e execute os comandos abaixo.
 
 ```powershell
 $env:RUN_POSTGRES_IT = 'true'
@@ -115,7 +128,7 @@ mvn test
 Remove-Item Env:RUN_POSTGRES_IT
 ```
 
-O teste cria registros identificáveis e remove suas próprias linhas ao terminar. Ele valida a API, as permissões, a documentação OpenAPI e a preservação da exclusão lógica depois de editar e reimportar uma linha.
+O teste cria registros identificáveis e remove suas próprias linhas ao terminar. A suíte valida o cadastro de contas, o login, as permissões, a documentação OpenAPI e a preservação da exclusão lógica depois de editar e reimportar uma linha.
 
 ### Decisões para a apresentação
 
@@ -127,14 +140,17 @@ O teste cria registros identificáveis e remove suas próprias linhas ao termina
 
 ## Git
 
-O CSV, os dados locais do PostgreSQL, os relatórios padrão, os metadados da IDE e `handoff.md` são ignorados. Para a primeira publicação, crie um repositório remoto vazio e use a URL dele.
+O `.gitignore` exclui o CSV na raiz, os dados locais do PostgreSQL, o relatório padrão de importação e os arquivos locais de configuração. Confira os arquivos antes de fazer o commit.
+
+Se você clonou o repositório e está trabalhando na branch `main`, confira a URL do `origin` e publique as alterações.
 
 ```powershell
-git status --short --ignored
-git config user.name "Seu nome"
-git config user.email "Seu e-mail"
-git add .gitignore pom.xml README.md src
-git commit -m "Implementa importador e API de ataques cibernéticos"
-git remote add origin URL_DO_REPOSITORIO
-git push -u origin main
+git remote -v
+git status --short
+git add .
+git diff --cached --stat
+git commit -m "Descreve as alterações"
+git push origin main
 ```
+
+Para a primeira publicação de um repositório criado localmente, crie um repositório vazio no GitHub. Se ainda não houver um remoto `origin`, configure-o com `git remote add origin URL_DO_REPOSITORIO` antes do primeiro push.

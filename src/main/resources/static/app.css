@@ -33,7 +33,8 @@ h2 { font-size: 1.15rem; margin: 0; }
 }
 .painel { margin-bottom: 1rem; }
 form { margin-top: 1rem; }
-#login, #filtros { display: flex; gap: .75rem; align-items: end; flex-wrap: wrap; }
+#login, #cadastro, #filtros { display: flex; gap: .75rem; align-items: end; flex-wrap: wrap; }
+#regras-cadastro { flex-basis: 100%; margin: 0; color: #425562; font-size: .9rem; }
 #filtros label { flex: 1 1 145px; }
 label { display: grid; gap: .3rem; font-size: .9rem; font-weight: 650; min-width: 0; }
 input, select, textarea, button { font: inherit; border-radius: .4rem; padding: .55rem .7rem; }

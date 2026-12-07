@@ -24,6 +24,21 @@
             <label>Usuário <input name="usuario" autocomplete="username" required></label>
             <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
             <button>Entrar</button>
+            <button id="criar-conta" type="button" class="secundario">Criar conta</button>
+        </form>
+        <form id="cadastro" hidden>
+            <label>Usuário
+                <input name="usuario" autocomplete="username" minlength="3" maxlength="32"
+                       pattern="[a-zA-Z0-9._\-]{3,32}" aria-describedby="regras-cadastro" required>
+            </label>
+            <label>Senha
+                <input name="senha" type="password" autocomplete="new-password" minlength="12" maxlength="72"
+                       aria-describedby="regras-cadastro" required>
+            </label>
+            <button type="submit">Cadastrar</button>
+            <button id="voltar-login" type="button" class="secundario">Voltar ao login</button>
+            <p id="regras-cadastro">Use de 3 a 32 letras sem acento, números, pontos, sublinhados ou hífens no usuário.
+                A senha precisa ter pelo menos 12 caracteres e até 72 bytes em UTF-8.</p>
         </form>
     </section>
     <div id="conteudo" hidden>

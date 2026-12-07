@@ -64,6 +64,52 @@ class SistemaPostgresTest {
         }
     }
 
+    @Test
+    void cadastraContaDeConsultaComCsrfESenhaProtegida() throws Exception {
+        String usuario = "teste-" + UUID.randomUUID().toString().substring(0, 12);
+        String senha = "senha-cadastro-teste";
+        var resposta = mvc.perform(get("/api/csrf")).andExpect(status().isNoContent()).andReturn();
+        Cookie csrf = resposta.getResponse().getCookie("XSRF-TOKEN");
+        assertThat(csrf).isNotNull();
+
+        var dados = json.createObjectNode().put("usuario", usuario.toUpperCase(Locale.ROOT))
+                .put("senha", senha).put("admin", true);
+        mvc.perform(post("/api/cadastro").contentType("application/json").content(dados.toString()))
+                .andExpect(status().isForbidden());
+
+        try {
+            mvc.perform(cadastrar(dados.deepCopy().put("senha", "curta"), csrf))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos[0].campo").value("senha"));
+            mvc.perform(cadastrar(dados.deepCopy().put("senha", "ç".repeat(37)), csrf))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("cadastro.senha"));
+            mvc.perform(cadastrar(dados.deepCopy().put("usuario", "WaLmIr"), csrf))
+                    .andExpect(status().isConflict());
+            mvc.perform(cadastrar(dados, csrf)).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.usuario").value(usuario)).andExpect(jsonPath("$.senha").doesNotExist());
+            mvc.perform(cadastrar(dados.deepCopy().put("usuario", usuario), csrf))
+                    .andExpect(status().isConflict());
+            String hash = jdbc.sql("select senha_hash from usuarios where usuario = :usuario")
+                    .param("usuario", usuario).query(String.class).single();
+            assertThat(hash).startsWith("$2").hasSize(60).doesNotContain(senha);
+
+            mvc.perform(autenticar(get("/api/sessao"), usuario, "senha-incorreta"))
+                    .andExpect(status().isUnauthorized());
+            mvc.perform(autenticar(get("/api/sessao"), usuario.toUpperCase(Locale.ROOT), senha))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.usuario").value(usuario))
+                    .andExpect(jsonPath("$.admin").value(false));
+            mvc.perform(autenticar(get("/api/ataques"), usuario, senha)).andExpect(status().isOk());
+            mvc.perform(autenticar(delete("/api/ataques/1").cookie(csrf)
+                    .header("X-XSRF-TOKEN", csrf.getValue()), usuario, senha)).andExpect(status().isForbidden());
+        } finally {
+            jdbc.sql("delete from usuarios where usuario = :usuario").param("usuario", usuario).update();
+        }
+    }
+
+    private MockHttpServletRequestBuilder cadastrar(ObjectNode dados, Cookie csrf) {
+        return post("/api/cadastro").contentType("application/json").content(dados.toString())
+                .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
+    }
+
     private void exercitarApi(long id, String tipo) throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk());
         mvc.perform(get("/favicon.ico")).andExpect(status().isNotFound())
@@ -180,7 +226,10 @@ class SistemaPostgresTest {
     }
 
     private MockHttpServletRequestBuilder autenticar(MockHttpServletRequestBuilder req, String usuario) {
-        String senha = "senha-" + usuario + "-teste";
+        return autenticar(req, usuario, "senha-" + usuario + "-teste");
+    }
+
+    private MockHttpServletRequestBuilder autenticar(MockHttpServletRequestBuilder req, String usuario, String senha) {
         String par = java.util.Base64.getEncoder().encodeToString(
                 (usuario + ":" + senha).getBytes(StandardCharsets.UTF_8));
         return req.header("Authorization", "Basic " + par);

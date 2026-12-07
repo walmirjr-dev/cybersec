@@ -16,6 +16,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
@@ -38,10 +39,10 @@ class SegurancaWeb {
     }
 
     @Bean
-    InMemoryUserDetailsManager usuarios(@Value("${APP_CONSULTA_PASSWORD:}") String consulta,
-                                        @Value("${APP_ADMIN_PASSWORD:}") String admin,
-                                        @Value("${APP_WALMIR_PASSWORD:}") String walmir,
-                                        PasswordEncoder encoder) {
+    UserDetailsService usuarios(@Value("${APP_CONSULTA_PASSWORD:}") String consulta,
+                                @Value("${APP_ADMIN_PASSWORD:}") String admin,
+                                @Value("${APP_WALMIR_PASSWORD:}") String walmir,
+                                PasswordEncoder encoder, ContasCadastradas cadastradas) {
         Assert.hasText(consulta, "Defina APP_CONSULTA_PASSWORD");
         Assert.hasText(admin, "Defina APP_ADMIN_PASSWORD");
         Assert.isTrue(!admin.equals(consulta), "Use senhas diferentes para consulta e administração");
@@ -52,7 +53,9 @@ class SegurancaWeb {
             usuarios.createUser(User.withUsername("walmir")
                     .password(encoder.encode(walmir)).roles("CONSULTA").build());
         }
-        return usuarios;
+        return nome -> usuarios.userExists(nome)
+                ? usuarios.loadUserByUsername(nome)
+                : cadastradas.carregar(nome);
     }
 
     @Bean
@@ -61,6 +64,8 @@ class SegurancaWeb {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/index.html", "/app.css", "/app.js", "/favicon.ico", "/error",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/cadastro").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/sessao", "/api/ataques", "/api/ataques/**",
                                 "/api/relatorios/**").hasRole("CONSULTA")
                         .requestMatchers(HttpMethod.POST, "/api/relatorios").hasRole("CONSULTA")
